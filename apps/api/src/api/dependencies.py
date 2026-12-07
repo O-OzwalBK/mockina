@@ -7,6 +7,7 @@ from llm_gateway import LLM
 from session_store import SessionStore
 from skill_graph import SkillCatalog, SkillStore
 
+from api.grading import Grader
 from api.interview_services import Interviewer
 from api.locks import KeyedLocks
 from api.settings import ApiSettings
@@ -38,6 +39,11 @@ def get_interviewer(request: Request) -> Interviewer:
     return cast(Interviewer, request.app.state.interviewer)
 
 
+def get_grader(request: Request) -> Grader:
+    """Return the app-owned grading queue so tests can replace it."""
+    return cast(Grader, request.app.state.grader)
+
+
 def get_session_locks(request: Request) -> KeyedLocks:
     """Return the per-session locks that keep two requests from asking the model twice."""
     return cast(KeyedLocks, request.app.state.session_locks)
@@ -51,6 +57,9 @@ SettingsDep = Annotated[ApiSettings, Depends(get_api_settings)]
 
 InterviewerDep = Annotated[Interviewer, Depends(get_interviewer)]
 """Route parameter type: the app's question source."""
+
+GraderDep = Annotated[Grader, Depends(get_grader)]
+"""Route parameter type: the app's background grading queue."""
 
 SessionLocksDep = Annotated[KeyedLocks, Depends(get_session_locks)]
 """Route parameter type: the app's per-session locks."""

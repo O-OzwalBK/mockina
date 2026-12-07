@@ -22,6 +22,7 @@ class ApiSettings(BaseSettings):
         examples=[("http://localhost:5173",)],
         min_length=1,
     )
+
     dev_routes: bool = Field(
         default=False,
         description=(
@@ -53,6 +54,30 @@ class ApiSettings(BaseSettings):
             "can be retried. The model gateway has its own, longer limits per call."
         ),
         examples=[90],
+    )
+    grading_workers: int = Field(
+        default=1,
+        ge=1,
+        le=2,
+        description=(
+            "How many answers may be graded at the same time. One is enough for a single "
+            "interview and is gentlest on the model's rate limit; two clear a queue faster. "
+            "The queue lives in the memory of one API process, so run the API with "
+            "`--workers 1` however many grading workers are set here."
+        ),
+        examples=[1],
+    )
+
+    grading_timeout_seconds: float = Field(
+        default=120,
+        gt=0,
+        le=600,
+        description=(
+            "Longest, in seconds, that grading one answer may take, counting every model call "
+            "it makes. Past it the turn is marked `grading_failed` and can be regraded. "
+            "The model gateway has its own, shorter limits per call."
+        ),
+        examples=[120],
     )
 
     @field_validator("cors_origins", mode="before")

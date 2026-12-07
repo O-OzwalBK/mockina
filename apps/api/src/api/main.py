@@ -45,6 +45,7 @@ from api.dev_engine import router as dev_engine_router
 from api.dev_evaluator import router as dev_evaluator_router
 from api.dev_skills import router as dev_skills_router
 from api.errors import ApiError, api_error_handler, store_error_handler
+from api.grading import Grader, GradingWorker
 from api.identity import router as identity_router
 from api.interview_services import Interviewer, ModelInterviewer, resolve_interview_config
 from api.locks import KeyedLocks
@@ -99,6 +100,7 @@ def create_app(
     skill_store: SkillStore | None = None,
     store: SessionStore | None = None,
     interviewer: Interviewer | None = None,
+    grader: Grader | None = None,
 ) -> FastAPI:
     """Build the API with configurable browser settings and optional test doubles.
 
@@ -111,6 +113,10 @@ def create_app(
     is never closed by the API, because its creator owns it.
     `interviewer` replaces the question source; without it the real one is built from the model, the skill catalog and
     the store, so tests of the real flow pass only `llm`.
+    `grader` replaces the background grading queue. Without it, startup builds a
+    `GradingWorker` from the model, the session store and the grading settings, starts it, and
+    stops it at shutdown before the model client and the store close. Tests of routes pass a
+    recording fake, so nothing is graded behind their back.
     """
 
     api_settings = settings if settings is not None else ApiSettings()
@@ -140,6 +146,27 @@ def create_app(
             await client.aclose()
 
     @asynccontextmanager
+    async def serve_grading(application: FastAPI) -> AsyncGenerator[None, None]:
+        """Put the grading queue on app.state: the injected one, or a worker run until shutdown."""
+        if grader is not None:
+            application.state.grader = grader
+            yield
+            return
+
+        worker = GradingWorker(
+            application.state.store,
+            application.state.llm,
+            workers=api_settings.grading_workers,
+            timeout_seconds=api_settings.grading_timeout_seconds,
+        )
+        application.state.grader = worker
+        await worker.start()
+        try:
+            yield
+        finally:
+            await worker.stop()
+
+    @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         application.state.skill_store = (
             skill_store if skill_store is not None else InMemorySkillStore()
@@ -167,7 +194,8 @@ def create_app(
                         resolve_interview_config(EngineSettings()),
                     )
                 )
-                yield
+                async with serve_grading(application):
+                    yield
         finally:
             if opened_store is not None:
                 opened_store.close()

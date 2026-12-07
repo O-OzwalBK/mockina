@@ -7,7 +7,14 @@ from pydantic import ValidationError
 # Every field ApiSettings should have. The parametrized test at the bottom runs over
 # this list, so if it is ever empty that test silently passes without checking
 # anything. The guard test right after it makes that impossible.
-FIELD_NAMES = ("cors_origins", "dev_routes", "anon_retention_days", "turn_timeout_seconds")
+FIELD_NAMES = (
+    "cors_origins",
+    "dev_routes",
+    "anon_retention_days",
+    "turn_timeout_seconds",
+    "grading_workers",
+    "grading_timeout_seconds",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -22,6 +29,8 @@ def clear_api_environment(monkeypatch):
         "API_DEV_ROUTES",
         "API_ANON_RETENTION_DAYS",
         "API_TURN_TIMEOUT_SECONDS",
+        "API_GRADING_WORKERS",
+        "API_GRADING_TIMEOUT_SECONDS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -47,6 +56,8 @@ def test_with_nothing_configured_the_built_in_defaults_are_safe():
     assert settings.dev_routes is False
     assert settings.anon_retention_days == 30
     assert settings.turn_timeout_seconds == 90
+    assert settings.grading_workers == 1
+    assert settings.grading_timeout_seconds == 120
 
 
 def test_values_in_a_dotenv_file_replace_the_defaults(tmp_path):
@@ -173,6 +184,50 @@ def test_a_deadline_that_is_not_between_zero_and_ten_minutes_raises(monkeypatch,
     with pytest.raises(ValidationError) as info:
         build_settings()
     assert "turn_timeout_seconds" in str(info.value)
+
+
+def test_reads_the_grading_pool_size_from_the_environment(monkeypatch):
+    """API_GRADING_WORKERS sets how many answers may be graded at the same time."""
+    monkeypatch.setenv("API_GRADING_WORKERS", "2")
+    assert build_settings().grading_workers == 2
+
+
+@pytest.mark.parametrize("value", ["1", "2"])
+def test_the_smallest_and_largest_grading_pools_are_accepted(monkeypatch, value):
+    """A pool of 1 (the default) and a pool of 2 (the most this API allows) both work."""
+    monkeypatch.setenv("API_GRADING_WORKERS", value)
+    assert build_settings().grading_workers == int(value)
+
+
+@pytest.mark.parametrize("value", ["0", "3", "-1", "many"])
+def test_a_grading_pool_that_is_not_one_or_two_raises(monkeypatch, value):
+    """The pool must be 1 or 2 workers; anything else raises an error that names the field."""
+    monkeypatch.setenv("API_GRADING_WORKERS", value)
+    with pytest.raises(ValidationError) as info:
+        build_settings()
+    assert "grading_workers" in str(info.value)
+
+
+def test_reads_the_grading_deadline_from_the_environment(monkeypatch):
+    """API_GRADING_TIMEOUT_SECONDS sets how long grading one answer may take, fractions allowed."""
+    monkeypatch.setenv("API_GRADING_TIMEOUT_SECONDS", "45.5")
+    assert build_settings().grading_timeout_seconds == 45.5
+
+
+@pytest.mark.parametrize("value", ["0.05", "600"])
+def test_the_smallest_and_largest_grading_deadlines_are_accepted(monkeypatch, value):
+    """A grading deadline just above 0 (handy in tests) and exactly 600 seconds both work."""
+    monkeypatch.setenv("API_GRADING_TIMEOUT_SECONDS", value)
+    assert build_settings().grading_timeout_seconds == float(value)
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "601", "soon"])
+def test_a_grading_deadline_outside_zero_to_ten_minutes_raises(monkeypatch, value):
+    """The deadline must be above 0 and at most 600 seconds; anything else names the field."""
+    monkeypatch.setenv("API_GRADING_TIMEOUT_SECONDS", value)
+    with pytest.raises(ValidationError) as info:
+        build_settings()
+    assert "grading_timeout_seconds" in str(info.value)
 
 
 @pytest.mark.parametrize("field_name", FIELD_NAMES)

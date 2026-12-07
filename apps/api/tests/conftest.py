@@ -14,7 +14,7 @@ from engine import EngineOutcome
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from llm_gateway.testing import FakeLLM
-from session_store import InMemorySessionStore
+from session_store import AwaitingGrade, InMemorySessionStore
 from skill_graph import InMemorySkillStore
 
 
@@ -120,6 +120,28 @@ class FakeInterviewer:
         return item
 
 
+class FakeGrader:
+    """A grading queue that only records what was submitted, so route tests never grade.
+
+    Every call to `submit` is kept in `submitted`, in order. Nothing is graded, so a test of a
+    route can check what the route handed over without a model or a worker running.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing submitted."""
+        self.submitted: list[AwaitingGrade] = []
+
+    def submit(self, job: AwaitingGrade) -> None:
+        """Record the job instead of grading it."""
+        self.submitted.append(job)
+
+
+@pytest.fixture
+def grader() -> FakeGrader:
+    """A recording stand-in for the grading worker. Tests read `grader.submitted`."""
+    return FakeGrader()
+
+
 @pytest.fixture
 def interviewer() -> FakeInterviewer:
     """A scripted question source, empty at first. Tests queue outcomes with `interviewer.add(...)`."""
@@ -163,6 +185,7 @@ def app(
     store: InMemorySessionStore,
     skill_store: InMemorySkillStore,
     interviewer: FakeInterviewer,
+    grader: FakeGrader,
 ) -> FastAPI:
     """The API wired to test doubles for the model, the stores and the question source."""
     return create_app(
@@ -171,6 +194,7 @@ def app(
         skill_store=skill_store,
         store=store,
         interviewer=interviewer,
+        grader=grader,
     )
 
 
