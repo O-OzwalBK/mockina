@@ -1,25 +1,4 @@
-"""Background grading: turn each submitted answer into a stored grade, away from the request.
-
-A route that receives an answer must answer at once, but grading takes seconds. So the route
-stores the answer, hands a small job (three ids) to a `GradingWorker`, and returns. The worker
-reads the turn from the store, asks the evaluator to grade it, and writes the result back:
-
-    route --submit(job)--> queue --> worker --> evaluator --> store (graded or grading_failed)
-
-Rules the worker keeps:
-
-- One job per turn at a time. A turn that is submitted again while it is queued or running is
-  remembered and checked once more afterwards, so a Retry pressed at the wrong moment is never
-  lost, and a repeated request never grades the same turn twice.
-- Nothing is lost on shutdown. A job that is stopped records nothing, so its turn stays
-  `awaiting_grade`, and the next start queues every such turn again.
-- A turn that has already been graded, or whose data was deleted, is a normal outcome, not an
-  error.
-- Nothing private is stored or logged. A failed turn keeps a fixed sentence chosen by the kind
-  of error, and each job logs one line with its outcome and usage numbers.
-
-The queue lives in the memory of one process, so run the API with `--workers 1`.
-"""
+"""Background grading: turn each submitted answer into a stored grade, away from the request."""
 
 import asyncio
 import logging
