@@ -39,6 +39,7 @@ from skill_graph import InMemorySkillStore, SkillGraphError, SkillStore
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
+from api.answers import router as answers_router
 from api.capabilities import router as capabilities_router
 from api.dependencies import get_llm
 from api.dev_engine import router as dev_engine_router
@@ -348,6 +349,7 @@ def create_app(
             },
         )
 
+    app.include_router(answers_router)
     app.include_router(capabilities_router)
     app.include_router(identity_router)
     app.include_router(preparations_router)

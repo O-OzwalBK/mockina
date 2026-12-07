@@ -7,7 +7,7 @@ the `contracts` package. Shapes here exist only on the HTTP boundary.
 from typing import Self
 from uuid import UUID
 
-from contracts import ImmutableModel, SessionStatus, UtcDatetime
+from contracts import ImmutableModel, SessionStatus, TurnStatus, UtcDatetime
 from contracts.preparation import (
     MAX_JOB_DESCRIPTION_LENGTH,
     MAX_JOB_TITLE_LENGTH,
@@ -209,3 +209,19 @@ class SessionList(BaseModel):
     """A preparation's sessions, newest first."""
 
     items: list[SessionSummary] = Field(description="One summary per session.")
+
+
+class AnswerReceipt(BaseModel):
+    """The server's acknowledgement of an answer. It never repeats the answer itself."""
+
+    question_id: UUID = Field(
+        description="The question the answer belongs to.",
+        examples=["3fa85f64-5717-4562-b3fc-2c963f66afa6"],
+    )
+    status: TurnStatus = Field(
+        description=(
+            "Where the turn is now. `awaiting_grade` right after the answer was stored; sending "
+            "the same answer again later can report `graded` or `grading_failed` instead."
+        ),
+        examples=["awaiting_grade"],
+    )
