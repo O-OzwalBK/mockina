@@ -37,8 +37,9 @@ async def submit_answer(
 
     Safe to repeat. Sending the same answer again answers 200 with a receipt for the turn as it
     is now. While the turn still awaits its grade it is queued again, which is harmless; once it
-    is graded or has failed it is left alone (use regrade to retry a failure). Read the grade
-    later from `GET /v1/sessions/{session_id}`.
+    is graded or has failed it is left alone (use regrade to retry a failure). Poll
+    `GET /v1/sessions/{session_id}/status` to see when the grade is ready, then read the
+    session for it.
 
     Errors: 404 `not_found` when the session or question does not exist or is not yours; 409
     `invalid_state` when the question already has a different answer, or when the session is
@@ -68,8 +69,8 @@ async def regrade_answer(
     """Try grading again an answer whose grading failed.
 
     The turn goes back to `awaiting_grade`, its `grading_error` is cleared, and the answer is
-    queued again; the reply is 202 because the grade is not ready yet. Read the session again
-    later to see the result.
+    queued again; the reply is 202 because the grade is not ready yet. Poll
+    `GET /v1/sessions/{session_id}/status` to see when it is.
 
     Errors: 404 `not_found` when the session or question does not exist or is not yours; 409
     `invalid_state` when the turn has not failed, which also covers pressing Retry twice.

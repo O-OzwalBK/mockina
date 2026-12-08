@@ -225,3 +225,38 @@ class AnswerReceipt(BaseModel):
         ),
         examples=["awaiting_grade"],
     )
+
+
+class TurnGradingStatus(BaseModel):
+    """Where one turn stands in grading. It holds no question, answer or feedback text."""
+
+    question_id: UUID = Field(
+        description="The question this turn asked.",
+        examples=["3fa85f64-5717-4562-b3fc-2c963f66afa6"],
+    )
+    status: TurnStatus = Field(
+        description=(
+            "`awaiting_answer`, `awaiting_grade`, `graded` or `grading_failed`. A turn that is "
+            "`awaiting_grade` is still being worked on, so keep polling."
+        ),
+        examples=["awaiting_grade"],
+    )
+    grading_error: str | None = Field(
+        description=(
+            "A short, safe sentence saying why grading failed. Present only when the status is "
+            "`grading_failed`; the turn can then be retried with the regrade route."
+        ),
+        examples=["Grading took too long. Try again."],
+    )
+
+
+class GradingStatus(BaseModel):
+    """How far a session's grading has got: small enough to poll every few seconds."""
+
+    session_status: SessionStatus = Field(
+        description="Where the session is: in progress, completed or abandoned.",
+        examples=["completed"],
+    )
+    turns: list[TurnGradingStatus] = Field(
+        description="One entry per turn, in the order the questions were asked."
+    )

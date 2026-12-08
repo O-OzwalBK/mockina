@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 from api.auth import CurrentUser
 from api.dependencies import StoreDep
 from api.errors import error_responses, require_found
-from api.product_models import SessionList, SessionSummary
+from api.product_models import GradingStatus, SessionList, SessionSummary, TurnGradingStatus
 
 router = APIRouter(tags=["sessions"])
 
@@ -54,6 +54,37 @@ async def list_sessions(preparation_id: UUID, user: CurrentUser, store: StoreDep
 async def read_session(session_id: UUID, user: CurrentUser, store: StoreDep) -> InterviewSession:
     """Read one session in full. Another user's session is reported as not found."""
     return require_found(await store.get_session(user.id, session_id))
+
+
+@router.get(
+    "/v1/sessions/{session_id}/status",
+    summary="Read Grading Status",
+    response_description="The session's status and the grading status of each turn.",
+    response_model=GradingStatus,
+    responses=error_responses(401, 404, 422),
+)
+async def read_grading_status(
+    session_id: UUID, user: CurrentUser, store: StoreDep
+) -> GradingStatus:
+    """Report how far grading has got, without any question, answer or feedback text.
+
+    Poll this every few seconds after submitting answers (or after ending a session) until no
+    turn is `awaiting_grade`, then read the full session once. A `grading_failed` turn carries a
+    short reason and can be retried with the regrade route. Another user's session is reported as
+    not found.
+    """
+    session = require_found(await store.get_session(user.id, session_id))
+    return GradingStatus(
+        session_status=session.status,
+        turns=[
+            TurnGradingStatus(
+                question_id=turn.question.id,
+                status=turn.status,
+                grading_error=turn.grading_error,
+            )
+            for turn in session.turns
+        ],
+    )
 
 
 @router.post(
