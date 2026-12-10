@@ -1,10 +1,76 @@
 @baseUrl = http://127.0.0.1:8000
+@userId = 748a93bd-c31f-46f6-a78a-cea1c2fe6cc5
+
 
 ### Health
 GET {{baseUrl}}/health
 
-### Configured model (never returns the API key)
+
+### List configured model
 GET {{baseUrl}}/v1/dev/model
+
+
+### Query the limits
+GET {{baseUrl}}/v1/capabilities
+
+
+### Request a new identity
+# @name createIdentity
+POST  {{baseUrl}}/v1/identity
+
+
+### Token variable
+@token = {{createIdentity.response.body.$.token}}
+
+
+### Create a preparation session
+# @name createPreparation
+POST {{baseUrl}}/v1/preparations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+	"job_title": "Fullstack developer",
+	"job_description": "Job Description Lumino Technology is looking for a Full Stack Developer who can design, build, and maintain scalable web applications from start to finish. This role requires someone who can take ownership of complex features, write clean and efficient code, and contribute to real production systems. You will work closely with the core team on high-impact projects for clients across multiple industries. Requirements Strong problem-solving and debugging skills Strong understanding of REST APIs, authentication, and authorization Experience with databases such as MongoDB, MySQL and PostgreSQL Solid backend experience with Node.js,Nest.js and Express Strong proficiency in JavaScript and modern frameworks (React / Next.js) 3+ years of hands-on experience as a Full Stack Developer Experienced with CI/CD"
+}
+
+
+### PreparationID variable
+@preparationID = {{createPreparation.response.body.$.id}}
+
+
+### List all Preparations of a User
+GET {{baseUrl}}/v1/preparations
+Authorization: Bearer {{token}}
+
+
+### Read a Preparation
+GET {{baseUrl}}/v1/preparations/{{preparationID}}
+Authorization: Bearer {{token}}
+
+
+### Update a preparation
+PATCH  {{baseUrl}}/v1/preparations/{{preparationID}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+	"job_title": "Backend Developer",
+	"job_description": "Python, FastAPI, Docker...",
+	"resume": "Built a Open-Source AI interview platform"
+}
+
+
+### Delete a Preparation
+DELETE {{baseUrl}}/v1/preparations/{{preparationID}}
+Authorization: Bearer {{token}}
+
+
+### Start a new session
+# @name  createSession
+POST {{baseUrl}}/v1/preparations/{{preparationID}}/sessions
+Authorization: Bearer {{token}}
+
 
 ### Complete a conversation
 POST {{baseUrl}}/v1/dev/complete
@@ -15,6 +81,7 @@ Content-Type: application/json
 		{"role": "user", "content": "Say hello in one short sentence."}
 	]
 }
+
 
 ### Exceed the context budget before contacting the provider (match context_tokens from /model)
 POST {{baseUrl}}/v1/dev/complete
@@ -46,12 +113,6 @@ Content-Type: application/json
 		{"role": "user", "content": "Say hello."}
 	]
 }
-
-### Query the limits
-GET {{baseUrl}}/v1/capabilities
-
-### Request a new identity
-POST  {{baseUrl}}/v1/identity
 
 
 ### Extract a job's technical skill graph (requires API_DEV_ROUTES=true)
